@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {grammar, wordSets, verbSets, words, verbs} = window.PostcardContent;
+  const {grammar, verbSets, words, verbs} = window.PostcardContent;
   const progress = window.PostcardProgress;
   const main = document.getElementById('main');
   const dialog = document.getElementById('dialog');
@@ -39,6 +39,7 @@
   let toastTimer;
   let dialogMode = '';
   const sessions = new Map();
+  const vocabulary = window.createPostcardVocabulary({progress, esc, icon, speakButton, crumbs, countText, shuffled});
   function sessionKey() { return 'postcard-alina:practice:' + progress.owner; }
   function saveSession() {
     sessions.set(sessionKey(), session ? JSON.stringify(session) : null);
@@ -90,12 +91,6 @@
       return `<div class="weekday ${today ? 'current' : ''} ${done ? 'done' : ''}" aria-label="${key}${today ? ', сегодня' : ''}, ${done ? 'было занятие' : 'без занятий'}"><span>${name}</span><b>${done ? icon('check',16) : d.getDate()}</b></div>`;
     }).join('')}</div>`;
   }
-  function dayWord() {
-    const d = new Date();
-    const index = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000) % words.length;
-    const [word, translation, example] = words[index];
-    return `<article class="daily note"><div class="eyebrow">${icon('bookmark',15)} СЛОВО ДНЯ</div><div class="word-head"><h3 lang="en">${word}</h3>${speakButton(word, 'Послушать слово ' + word)}</div><div>${translation}</div><p lang="en">${example}</p></article>`;
-  }
   function loadLevel() {
     try { const level=localStorage.getItem('postcard-alina:level:'+progress.owner); return levels.includes(level)?level:'A1'; }
     catch { return 'A1'; }
@@ -123,7 +118,7 @@
       <div class="postart"><div class="address-lines"></div><img src="./assets/london.webp" width="880" height="660" alt="Алая почтовая марка с лондонским Биг-Беном и двухэтажным автобусом"></div>
     </section>
     <section class="block"><div class="section-head"><h2>Твоя практика</h2><a class="quiet-link" href="#practice">Все темы ${icon('chevron',13)}</a></div>${practiceCards()}</section>
-    <section class="extras" aria-label="Слово дня и активность">${dayWord()}<article class="note week-note"><div class="eyebrow">${icon('calendar',15)} НЕДЕЛЯ ЗАНЯТИЙ</div>${week()}<a class="quiet-link" href="#progress">Мой прогресс ${icon('chevron',13)}</a></article></section>`;
+    <section class="extras" aria-label="Слово дня и активность">${vocabulary.dailyCard()}<article class="note week-note"><div class="eyebrow">${icon('calendar',15)} НЕДЕЛЯ ЗАНЯТИЙ</div>${week()}<a class="quiet-link" href="#progress">Мой прогресс ${icon('chevron',13)}</a></article></section>`;
   }
   function crumbs(path='practice', label='Практика') { return `<a class="back" href="#${path}">${icon('back',14)} ${label}</a>`; }
   function practice() {
@@ -149,8 +144,9 @@
     const t = types[key];
     let body = '';
     if (key === 'grammar') body = lessonList();
+    else if (key === 'vocab') body = vocabulary.catalog();
     else {
-      const sets = key === 'vocab' ? wordSets : verbSets;
+      const sets = verbSets;
       body = `<div class="set-grid">${sets.map(([id,title,rows]) => {
         const known = rows.filter(row => progress.state[key][row[0]]).length;
         const preview = rows.slice(0,3).map(x=>x[0]).join(' · ');
@@ -199,9 +195,10 @@
     return result;
   }
   function start(type,id) {
-    const unit = type==='grammar' ? grammar.find(x=>x.id===id) : (type==='vocab'?wordSets:verbSets).find(x=>x[0]===id);
+    const unit = type==='grammar' ? grammar.find(x=>x.id===id) : type==='vocab' ? vocabulary.deck(id) : verbSets.find(x=>x[0]===id);
     if (!unit) return;
     const rows = type==='grammar' ? unit.quiz : unit[2];
+    if (!rows.length) return;
     let indices = rows.map((_,i)=>i);
     if (type!=='grammar') {
       indices = shuffled(indices);
@@ -209,10 +206,12 @@
       if (fresh.length) indices = fresh;
     }
     session = {type,id,queue:indices,total:indices.length,phase:type==='verbs'?'study':'question',studyIndex:0,studyRows:[...indices],right:0,errors:0,picked:null,values:['','']};
+    if (type==='vocab' && ['favorites','learning'].includes(id)) session.wordKeys=rows.map(row=>row[0]);
     saveSession();
     if (section()==='session') render(); else location.hash='session';
   }
   function unitData() {
+    if (session?.type==='learn') return {name:vocabulary.deck(session.id)[1]};
     if (session?.type==='test') {
       const rows=session.items.map(([id,q])=>grammar.find(g=>g.id===id)?.quiz[q]);
       return rows.every(Boolean) ? {name:'Мини-тест '+session.id,rows} : null;
@@ -220,7 +219,8 @@
     if (!session || !types[session.type]) return null;
     const {type,id} = session;
     if (type==='grammar') { const unit=grammar.find(x=>x.id===id); return unit && {name:unit.title,rows:unit.quiz}; }
-    const unit=(type==='vocab'?wordSets:verbSets).find(x=>x[0]===id);
+    const unit=type==='vocab' ? vocabulary.deck(id) : verbSets.find(x=>x[0]===id);
+    if (session.wordKeys && unit) return {name:unit[1],rows:session.wordKeys.map(word=>words.find(row=>row[0]===word))};
     return unit && {name:unit[1],rows:unit[2]};
   }
   function startTest(level) {
@@ -240,6 +240,7 @@
     const unit = unitData();
     if (!unit) return `<div class="reading">${crumbs()}<article class="lesson-sheet"><h1>Выбери тренировку</h1>${linkButton('practice','Открыть практику')}</article></div>`;
     const s = session, type = s.type;
+    if (type==='learn') return vocabulary.page(s);
     if (s.phase==='done') {
       if (type==='test') return testResult(s);
       const next = type==='grammar' ? nextLesson(s.id) : null;
@@ -262,7 +263,7 @@
       }).join('')}</div>${s.picked!==null ? feedback(s.picked===row[2],row[3]) : ''}`;
     } else if (type==='vocab') {
       inner = `<p class="prompt">Вспомни перевод слова.</p><div class="word-head big-word"><h1 lang="en">${row[0]}</h1>${speakButton(row[0])}</div><p class="example-sentence" lang="en">${row[2]}</p>
-      ${s.phase==='flipped'?`<div class="translation">${row[1]}</div><div class="controls"><button class="btn secondary" data-action="again">Ещё раз</button><button class="btn primary" data-action="known">${icon('check',17)} Знаю</button></div>`:`<button class="btn primary" data-action="flip">${icon('flip',17)} Показать перевод</button>`}`;
+      ${s.phase==='flipped'?`<div class="translation">${row[1]}</div><div class="controls"><button class="btn secondary" data-action="again">Ещё раз</button><button class="btn primary" data-action="known">${icon('check',17)} Знаю</button></div>`:`<button class="btn primary" data-action="flip">${icon('flip',17)} Показать перевод</button>`}${vocabulary.toolsFor(row[0])}`;
     } else {
       const answered = s.picked!==null;
       inner = `<p class="prompt">Запиши вторую и третью формы.</p><div class="word-head big-word"><h1 lang="en">${row[0]}</h1><span>${row[3]}</span></div><form id="verb-answer" autocomplete="off"><div class="verb-inputs">
@@ -300,6 +301,7 @@
     else if (route==='progress') html=progressPage();
     else if (Object.hasOwn(types,route)) { if(route==='grammar' && id) selectLevel(id); html=catalog(route); }
     else if (route==='lesson') html=lesson(id);
+    else if (route==='deck') html=vocabulary.deckPage(id);
     else if (route==='session') html=studyPage();
     else html=home();
     main.innerHTML=html;
@@ -337,6 +339,34 @@
     if (!b || b.disabled) return;
     if (b.id==='account') { accountDialog(); return; }
     if (b.dataset.speak) { speak(b.dataset.speak); return; }
+    if (b.hasAttribute('data-replace-day')) { vocabulary.replaceDaily(); render(); main.querySelector('[data-replace-day]')?.focus({preventScroll:true}); return; }
+    if (b.dataset.list) {
+      const {list,word}=b.dataset;
+      progress.changeLibrary(list,word,!vocabulary.has(list,word));
+      render();
+      [...main.querySelectorAll('[data-list]')].find(el=>el.dataset.list===list && el.dataset.word===word)?.focus({preventScroll:true});
+      return;
+    }
+    if (b.dataset.train) {
+      const next=vocabulary.newRound(b.dataset.train);
+      if (!next) return;
+      session=next; saveSession();
+      if (section()==='session') render(); else location.hash='session';
+      return;
+    }
+    if (session?.type==='learn' && section()==='session' && (b.dataset.learn || b.dataset.wordAnswer)) {
+      if (b.dataset.wordAnswer) vocabulary.answer(session,b.dataset.wordAnswer);
+      else if (b.dataset.learn==='next') vocabulary.advance(session);
+      else if (b.dataset.learn==='reveal') vocabulary.answer(session,'');
+      else if (b.dataset.learn==='begin') vocabulary.begin(session);
+      else if (b.dataset.learn==='forward') {
+        session.index++;
+        if (session.index>=session.batch.length) vocabulary.begin(session);
+      }
+      updateExercise();
+      if (b.dataset.learn==='next') main.querySelector('#word-answer input')?.focus({preventScroll:true});
+      return;
+    }
     if (b.dataset.level) {
       selectLevel(b.dataset.level);
       if (section()==='grammar' && location.hash!=='#grammar/'+selectedLevel) {
@@ -379,6 +409,11 @@
     }
   });
   main.addEventListener('submit',e=>{
+    if (e.target.id==='word-answer') {
+      e.preventDefault();
+      if (session?.type==='learn') { vocabulary.answer(session,new FormData(e.target).get('word')); updateExercise(); }
+      return;
+    }
     if (e.target.id!=='verb-answer') return;
     e.preventDefault();
     if (session.picked!==null) return;
@@ -393,7 +428,15 @@
     if (owner!==progress.owner) { owner=progress.owner; selectedLevel=loadLevel(); session=readSession(); render(); }
     accountUI();
     if (dialog.open && dialogMode==='account') accountDialog();
-    if (['today','progress','practice','grammar','vocab','verbs'].includes(section())) render();
+    if (['today','main','progress','practice','grammar','vocab','deck','verbs'].includes(section())) render();
+    if (section()==='session') {
+      main.querySelectorAll('.word-tools').forEach(bar=>{
+        const buttons=[...bar.querySelectorAll('[data-list]')];
+        if (buttons.some(b=>(b.getAttribute('aria-pressed')==='true')!==vocabulary.has(b.dataset.list,b.dataset.word))) {
+          bar.outerHTML=vocabulary.toolsFor(buttons[0].dataset.word);
+        }
+      });
+    }
   });
   window.addEventListener('hashchange',()=>{
     window.speechSynthesis?.cancel();

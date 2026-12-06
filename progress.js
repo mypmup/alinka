@@ -12,7 +12,25 @@
     vocab: new Set(content.words.map(item => item[0])),
     verbs: new Set(content.verbs.map(item => item[0]))
   };
-  const empty = () => ({grammar: {}, skipped: {}, tests: {}, vocab: {}, verbs: {}, days: {}});
+  const lists = ['favorites', 'learning', 'daily'];
+  const emptyLibrary = () => ({favorites: {}, learning: {}, daily: {}});
+  const empty = () => ({grammar: {}, skipped: {}, tests: {}, vocab: {}, verbs: {}, days: {}, library: emptyLibrary()});
+  function libraryChanges(local, remote) {
+    const changes = {};
+    for (const list of lists) {
+      for (const [key, entry] of Object.entries(local?.[list] || {})) {
+        if (!entry || !Number.isSafeInteger(entry.at) || entry.at < 1) continue;
+        if (list === 'daily') {
+          if (key !== 'pick' || typeof entry.value !== 'string' || !/^\d{4}-\d{2}-\d{2}\|/.test(entry.value) || !itemIds.vocab.has(entry.value.slice(11))) continue;
+        } else if (!itemIds.vocab.has(key) || typeof entry.value !== 'boolean') continue;
+        const old = remote?.[list]?.[key];
+        if (!old || entry.at > old.at || (entry.at === old.at && String(entry.value) > String(old.value))) {
+          (changes[list] ||= {})[key] = {at:entry.at, value:entry.value};
+        }
+      }
+    }
+    return changes;
+  }
   let storageAvailable = true;
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -25,6 +43,10 @@
   function union(...sources) {
     const result = empty();
     for (const source of sources) {
+      // Nest the library inside the vocabulary map on the server so earlier
+      // versions can keep adding completion marks to the same document.
+      const updates = libraryChanges(source?.library || source?.vocab?.library, result.library);
+      for (const [list, entries] of Object.entries(updates)) Object.assign(result.library[list], entries);
       for (const group of groups) {
         for (const [id, value] of Object.entries(source?.[group] ?? {})) {
           const valid = group === 'days' ? /^\d{4}-\d{2}-\d{2}$/.test(id) : itemIds[group].has(id);
@@ -43,6 +65,8 @@
   let status = configured ? 'loading' : 'guest';
   let sdk, auth, db, docRef, unsubscribe, loading;
   let revision = 0;
+  let libraryJob = null;
+  let serverReady = false;
   let errorMessage = '';
   const emit = () => window.dispatchEvent(new Event('postcard:progress'));
 
@@ -76,10 +100,51 @@
     if (docRef) send();
     else emit();
   }
+  function changeLibrary(list, key, value) {
+    const previous = state.library[list]?.[key];
+    if (previous?.value === value) return;
+    const entry = {at:Math.max(Date.now(), (previous?.at || 0) + 1), value};
+    const updates = libraryChanges({[list]:{[key]:entry}}, state.library);
+    if (!updates[list]) return;
+    Object.assign(state.library[list], updates[list]);
+    persist();
+    if (serverReady) syncLibrary();
+    emit();
+  }
+  async function syncLibrary() {
+    if (!docRef || !serverReady || libraryJob) return;
+    const job = {};
+    libraryJob = job;
+    const session = revision, ref = docRef, local = state.library;
+    setStatus('saving');
+    try {
+      // A reconnecting device must compare versions before writing a removal
+      // or a daily choice, even if every other device has since been closed.
+      const confirmed = await sdk.store.runTransaction(db, async transaction => {
+        const snap = await transaction.get(ref);
+        const cloud = union(snap.data());
+        const changes = libraryChanges(local, cloud.library);
+        if (Object.keys(changes).length) transaction.set(ref, {vocab:{library:changes}}, {merge:true});
+        return union(cloud, {library:changes}).library;
+      });
+      if (session !== revision) return;
+      libraryJob = null;
+      state = union(state, {library:confirmed});
+      persist();
+      if (Object.keys(libraryChanges(state.library, confirmed)).length) syncLibrary();
+      else if (serverReady) setStatus('synced');
+    } catch (error) {
+      if (session !== revision) return;
+      libraryJob = null;
+      setStatus(error.code === 'unavailable' ? 'offline' : 'error', 'Список сохранён на устройстве. Повтори подключение к облаку.');
+    }
+  }
   function subscribe(user) {
     const session = ++revision;
     unsubscribe?.();
     docRef = null;
+    libraryJob = null;
+    serverReady = false;
     account = user;
     const nextUid = user?.uid ?? null;
     const wasGuest = !uid;
@@ -97,12 +162,14 @@
     unsubscribe = sdk.store.onSnapshot(docRef, {includeMetadataChanges: true}, snap => {
       if (session !== revision) return;
       const cloud = union(snap.data());
+      serverReady = !snap.metadata.fromCache;
       state = union(state, cloud);
       persist();
       if (snap.metadata.hasPendingWrites) { setStatus('saving'); return; }
       const missing = groups.some(group => Object.keys(state[group]).some(id => !cloud[group][id]));
       if (missing) send();
-      else setStatus(snap.metadata.fromCache ? 'offline' : 'synced');
+      if (serverReady && Object.keys(libraryChanges(state.library, cloud.library)).length) syncLibrary();
+      else if (!missing && !libraryJob) setStatus(serverReady ? 'synced' : 'offline');
     }, () => {
       if (session === revision) setStatus('error', 'Синхронизация недоступна. Проверь подключение и правила Firestore.');
     });
@@ -144,6 +211,6 @@
   window.PostcardProgress = {
     get state() { return state; }, get user() { return account; }, get status() { return status; },
     get error() { return errorMessage; }, get owner() { return localId(uid); }, get storageAvailable() { return storageAvailable; },
-    configured, dateKey, mark, connect, login, retry, logout: () => sdk.auth.signOut(auth)
+    configured, dateKey, mark, changeLibrary, connect, login, retry, logout: () => sdk.auth.signOut(auth)
   };
 })();

@@ -118,6 +118,57 @@
     ]]
   ];
 
+  const conversationSets = [
+    ['make-plans', 'Когда планы меняются', [
+      ['reschedule', 'перенести на другое время', 'Could we reschedule our call for Thursday?'],
+      ['pencil in', 'предварительно запланировать', "Let's pencil in Friday and confirm tomorrow."],
+      ['set aside', 'выделить время или отложить что-либо', 'I set aside an hour each morning to read.'],
+      ['bring forward', 'перенести на более ранний срок', 'Could we bring forward the meeting by a week?'],
+      ['hold off', 'повременить', "Let's hold off on booking until we know the dates."],
+      ['play it by ear', 'решать по ходу дела', "We might go hiking, but we'll play it by ear."]
+    ]],
+    ['conversation', 'Поддержать разговор', [
+      ['bring up', 'поднять тему', "There's something I wanted to bring up over lunch."],
+      ['get across', 'донести мысль', 'A quick sketch helped me get across what I meant.'],
+      ['elaborate', 'объяснить подробнее', 'Could you elaborate on your last point?'],
+      ['rephrase', 'сформулировать другими словами', 'Let me rephrase the question.'],
+      ['catch up', 'пообщаться после перерыва', "We haven't seen each other in ages. Let's catch up over coffee."],
+      ['touch on', 'вскользь упомянуть', 'The speaker only had time to touch on the cost.']
+    ]],
+    ['feelings', 'Оттенки чувств', [
+      ['relieved', 'испытывающий облегчение', 'I felt relieved when I found my passport.'],
+      ['overwhelmed', 'перегруженный делами или эмоциями', 'She felt overwhelmed by all the messages.'],
+      ['reluctant', 'неохотно соглашающийся', 'I was reluctant to leave before the concert ended.'],
+      ['uneasy', 'испытывающий беспокойство', 'The sudden silence made me feel uneasy.'],
+      ['intrigued', 'заинтригованный', 'I was intrigued by the title and opened the book.'],
+      ['resentful', 'затаивший обиду', 'He felt resentful after doing all the work alone.']
+    ]],
+    ['decisions', 'Взвесить решение', [
+      ['trade-off', 'компромисс между разными преимуществами', "There's a trade-off between price and comfort."],
+      ['drawback', 'недостаток', 'The only drawback of the flat is the noisy street.'],
+      ['worthwhile', 'стоящий затраченных усилий', 'Meeting the team made the long journey worthwhile.'],
+      ['feasible', 'осуществимый', 'Is the trip still feasible on our budget?'],
+      ['rule out', 'исключить из рассмотрения', "I wouldn't rule out taking the night train."],
+      ['weigh up', 'взвесить варианты', 'We need to weigh up the risks before we decide.']
+    ]],
+    ['noticing', 'Подмечать детали', [
+      ['overlook', 'упустить из виду', "It's easy to overlook the small print."],
+      ['subtle', 'едва заметный', 'There is a subtle difference between the two colours.'],
+      ['distinctive', 'характерный, легко узнаваемый', 'I recognised her distinctive laugh across the room.'],
+      ['stand out', 'выделяться', 'The yellow shutters make the house stand out.'],
+      ['resemble', 'напоминать внешне', 'The white cliffs resemble the pages of an open book.'],
+      ['out of place', 'неуместный в данном окружении', 'My hiking boots looked out of place at the reception.']
+    ]],
+    ['exploring', 'Открывать новые места', [
+      ['stumble upon', 'случайно наткнуться на', 'You might stumble upon a tiny bookshop in the old town.'],
+      ['detour', 'обходной путь', 'We took a detour through the village.'],
+      ['off the beaten track', 'в стороне от туристических маршрутов', 'Our guesthouse was off the beaten track.'],
+      ['wander', 'бродить без определённой цели', 'I like to wander through the market before breakfast.'],
+      ['scenic', 'живописный', 'We took the scenic route along the coast.'],
+      ['get your bearings', 'сориентироваться на местности', 'Climb the tower first to get your bearings.']
+    ]]
+  ];
+  wordSets.push(...conversationSets);
   const verbSets = [
     ['everyday', 'На каждый день', [
       ['go', 'went', 'gone', 'идти, ехать'], ['have', 'had', 'had', 'иметь'], ['do', 'did', 'done', 'делать'], ['make', 'made', 'made', 'создавать, делать'], ['come', 'came', 'come', 'приходить'], ['see', 'saw', 'seen', 'видеть']
@@ -141,5 +192,5 @@
   const starters = [...grammar, ...(window.PostcardA1 || [])].sort((a,b) => starterIds.indexOf(a.id) - starterIds.indexOf(b.id));
   const levels = {A1:starters, A2:window.PostcardA2, B1:window.PostcardB1, B2:window.PostcardB2, C1:window.PostcardC1, C2:window.PostcardC2};
   const course = Object.entries(levels).flatMap(([level, lessons]) => (lessons || []).map(g => ({...g, level})));
-  window.PostcardContent = { grammar: course, wordSets, verbSets, words, verbs };
+  window.PostcardContent = { grammar: course, wordSets, conversationSets, verbSets, words, verbs };
 })();

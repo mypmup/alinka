@@ -158,6 +158,26 @@ h3 {font-size:1.65rem;line-height:1.16;letter-spacing:-.035em}
 .big-word h1 {margin:0}
 .big-word > span {color:var(--muted)}
 .translation {font-weight:600}
+.word-tools,.daily-links,.deck-actions {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.word-tools,.daily-links {margin-top:14px}
+.word-toggle {display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid #d4cec2;border-radius:7px;font-size:.84rem;font-weight:550;background:var(--paper)}
+.word-toggle[aria-pressed=true] {background:#f7e3dc;border-color:#c58d80;color:var(--red-deep)}
+.daily-links {justify-content:space-between}
+.personal-decks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.personal-deck {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border:1px solid var(--line);border-radius:9px;text-decoration:none;background:#f3efe5}
+.personal-deck span,.personal-deck small {display:flex;align-items:center;gap:9px}
+.personal-deck small {color:var(--muted)}
+.set-card h3 a {text-decoration:none}
+.set-card h3 a:hover,.personal-deck:hover span {text-decoration:underline;text-underline-offset:4px}
+.set-card .deck-actions {margin-top:15px}
+.set-card .deck-actions button {margin:0}
+.word-rows {display:grid;gap:10px}
+.word-row {padding:17px 21px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#fffefa;border:1px solid var(--line);border-radius:9px}
+.word-row h3 {font-size:1.55rem}
+.word-row p {color:var(--muted);font:italic 1.05rem/1.5 var(--serif);margin-top:5px}
+.word-row .word-tools {margin:0}
+.page-heading .controls,.exercise .word-tools + .controls,.exercise .translation + .example-sentence {margin-top:17px}
+.write-label {display:grid;gap:8px;margin:16px 0;font-size:.9rem}
 .controls {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .controls > a:not(.btn) {color:var(--red-deep);font-size:.92rem;text-underline-offset:3px}
 .verb-inputs {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
