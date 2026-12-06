@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /postcardProgress/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['grammar', 'skipped', 'tests', 'vocab', 'verbs', 'days'])
+        && request.resource.data.get('skipped', {}) is map
+        && request.resource.data.get('tests', {}) is map
+        && request.resource.data.get('grammar', {}) is map
+        && request.resource.data.get('vocab', {}) is map
+        && request.resource.data.get('verbs', {}) is map
+        && request.resource.data.get('days', {}) is map;
+    }
+  }
+}

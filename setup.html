@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Подключить Google · Postcard English</title>
+  <link rel="icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./setup.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="mast-inner"><a class="brand" href="./index.html"><img src="./assets/icon.svg" alt="">Postcard<span>.</span></a></div></header>
+  <main class="guide">
+    <a class="back" href="./index.html">Вернуться к занятиям</a>
+    <header class="page-heading"><h1>Подключить Google</h1><p>Эти шаги один раз выполняет владелец сайта. После настройки Алина сможет войти с телефона и компьютера и продолжать занятия с общим прогрессом.</p></header>
+    <section class="note"><h2>1. Создай проект для Алины</h2>
+      <p>Открой <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">консоль Firebase</a>, нажми <b>Create a project</b> и дай проекту имя, например <b>Alina English</b>. Для занятий подойдёт отдельный проект. Google Analytics можно пропустить.</p>
+      <p>На главном экране проекта выбери значок веб-приложения <b>&lt;/&gt;</b>, введи название <b>Postcard</b> и нажми <b>Register app</b>. Галочку Firebase Hosting оставь пустой. В предложенном фрагменте найди объект <b>firebaseConfig</b>.</p>
+      <label for="config-text"><b>Вставь сюда блок firebaseConfig</b></label>
+      <textarea id="config-text" spellcheck="false" placeholder="const firebaseConfig = { … }"></textarea>
+      <button class="btn primary" type="button" id="download-config">Скачать файл настроек</button>
+      <p class="message" id="config-status" role="status"></p>
+      <p>Замени файлом <b>firebase-config.js</b> одноимённый файл в папке сайта. Нужны только публичные настройки веб-приложения. Поле выше обрабатывается прямо в браузере. <a href="https://firebase.google.com/docs/web/setup" target="_blank" rel="noopener">Подсказка Firebase</a></p>
+    </section>
+    <section class="note"><h2>2. Разреши вход через Google</h2>
+      <p>В проекте открой <b>Authentication → Get started → Sign-in method</b>. Выбери <b>Google</b>, включи переключатель <b>Enable</b>, укажи свою почту для поддержки и нажми <b>Save</b>.</p>
+      <p>Дальше открой <b>Authentication → Settings → Authorized domains → Add domain</b>. Для публикации с твоей учётной записи GitHub добавь <b>mypmup.github.io</b>. Если выберешь другой аккаунт или свой домен, укажи его адрес. В этом поле нужен только домен, без https и названия репозитория. <a href="https://firebase.google.com/docs/auth/web/google-signin" target="_blank" rel="noopener">Инструкция по входу через Google</a></p>
+    </section>
+    <section class="note"><h2>3. Включи сохранение прогресса</h2>
+      <p>Открой <b>Firestore Database → Create database</b>. Если появится выбор редакции, выбери <b>Standard edition</b>. Оставь имя базы <b>(default)</b>, выбери регион и <b>Production mode</b>.</p>
+      <p>В новой базе для Алины открой вкладку <b>Rules</b>. Замени стартовый текст правилами ниже и нажми <b>Publish</b>. После этого приложение сможет читать и сохранять результаты только того человека, который вошёл в свой аккаунт.</p>
+      <details><summary>Показать правила для базы</summary><pre id="rules">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /postcardProgress/{uid} {
+      allow get: if request.auth != null &amp;&amp; request.auth.uid == uid;
+      allow create, update: if request.auth != null &amp;&amp; request.auth.uid == uid
+        &amp;&amp; request.resource.data.keys().hasOnly(['grammar', 'skipped', 'tests', 'vocab', 'verbs', 'days'])
+        &amp;&amp; request.resource.data.get('skipped', {}) is map
+        &amp;&amp; request.resource.data.get('tests', {}) is map
+        &amp;&amp; request.resource.data.get('grammar', {}) is map
+        &amp;&amp; request.resource.data.get('vocab', {}) is map
+        &amp;&amp; request.resource.data.get('verbs', {}) is map
+        &amp;&amp; request.resource.data.get('days', {}) is map;
+    }
+  }
+}</pre></details>
+      <button class="btn secondary" id="copy-rules" type="button">Скопировать правила</button><span id="rules-status" role="status"></span>
+    </section>
+    <section class="note"><h2>4. Выложи сайт на GitHub</h2>
+      <p>Распакуй архив и открой папку, где лежит <b>index.html</b>. В новом репозитории нажми <b>Add file → Upload files</b> и перетащи туда <b>содержимое</b> папки, включая <b>assets</b> и обновлённый <b>firebase-config.js</b>. Файл <b>index.html</b> должен оказаться в корне. Сохрани загрузку кнопкой <b>Commit changes</b>.</p>
+      <p>Открой <b>Settings → Pages</b>. В разделе <b>Build and deployment</b> выбери <b>Deploy from a branch → main → / (root)</b> и нажми <b>Save</b>. Когда публикация закончится, на этой странице появится <b>Visit site</b>. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site" target="_blank" rel="noopener">Справка GitHub Pages</a></p>
+    </section>
+    <section class="note"><h2>5. Проверь с телефона</h2>
+      <p>Открой опубликованный сайт, войди через Google и заверши упражнение. В разделе <b>Мой прогресс</b> появится отметка о сохранении в аккаунте. Открой тот же адрес на другом устройстве, войди с той же почтой и проверь результат.</p>
+      <p>Если окно входа закрывается с ошибкой домена, ещё раз сверь адрес из браузера со списком <b>Authorized domains</b>. Если вход прошёл, но облако недоступно, проверь публикацию правил для базы <b>(default)</b>. Результаты занятий останутся на устройстве до следующей синхронизации.</p>
+    </section>
+  </main>
+</body>
+</html>
